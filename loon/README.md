@@ -16,6 +16,7 @@
 | [Shiina 补充](shiina-adblock-supplement-v0.8.0.plugin) | 补充奶思尚未覆盖的已核对样例；r5 新增四项 Quantumult 对应功能 |
 | [本次核对与精简记录](docs/naisi-cleanup-20261125.md) | 上游版本、保留理由、归档范围及验证方式 |
 | [变更记录](CHANGELOG.md) | 模板与可选补充的版本历史 |
+| [维护与发布流程](docs/maintenance-20261130.md) | v0.8.2 基准、兼容订阅地址、重叠检查、版本更新与回退 |
 
 已有私人配置继续使用本地/iCloud 文件。公开模板里的订阅、家宽参数均为无效占位，使用前在本地填写；证书也在本人设备生成或保留。公开模板不自动覆盖手机配置。
 
@@ -40,7 +41,7 @@ GitHub 文件为公开占位模板。手机私人配置单独同步到 iCloud，
 
 r4 已在奶思基础上启用 Shiina 补充。补充提供独立的接口和字段处理，涵盖：微博、高德、彩云、百度网盘、闲鱼、网易邮箱大师、汽水音乐、腾讯文档、淘票票、iDaily、中国联通、墨迹天气、车来了、微信素材。
 
-r5 已包含下面的版本化插件地址。补充插件 **v0.8.0** 新增 Safari 快捷搜索、Google 中国域名跳转、豆瓣网页净化和网易云三处推广拦截。完整对照、搜索用法和未迁移项见 [Quantumult 对照记录](docs/quantum-comparison-20261125.md)。
+r5 已包含下面的历史命名订阅地址；当前内容版本为 **v0.8.2**，更新插件仍沿用该地址。补充插件自 **v0.8.0** 起新增 Safari 快捷搜索、Google 中国域名跳转、豆瓣网页净化和网易云三处推广拦截。完整对照、搜索用法和未迁移项见 [Quantumult 对照记录](docs/quantum-comparison-20261125.md)。
 
 ```text
 https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/shiina-adblock-supplement-v0.8.0.plugin
