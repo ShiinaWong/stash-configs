@@ -63,7 +63,7 @@ if (process.argv.includes('--milk')) {
   if (!milkPath) errors.push('--milk requires a local file path');
   else {
     const milk = fs.readFileSync(milkPath, 'utf8');
-    const regexps = text => new Set([...text.matchAll(/~= (\/(?:\\.|[^/\r\n])+\/[a-z]*)/g)].map(m=>m[1]));
+    const regexps = text => new Set([...text.matchAll(/~= (\/(?:\\.|[^\/\r\n])+\/[a-z]*)/g)].map(m=>m[1]));
     const upstream = regexps(milk);
     const overlap = [...regexps(plugin)].filter(regex => upstream.has(regex));
     if (overlap.length) warnings.push(overlap.length + ' identical URL regex(es) also occur in upstream; check actions and order manually');
