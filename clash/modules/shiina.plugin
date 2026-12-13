@@ -1,0 +1,99 @@
+#!name=R8 · Shiina 应用广告补充
+#!desc=微信素材和文末广告、微博、地图、网盘、闲鱼、天气与文档等专项过滤。
+#!author=ShiinaWong
+#!homepage=https://github.com/ShiinaWong/stash-configs/tree/main/clash
+#!raw-url=https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/clash/modules/shiina.plugin
+#!system=iOS, iPadOS, macOS
+#!category=Clash 去广告
+#!date=2026-12-13
+# SPDX-License-Identifier: GPL-3.0-only
+# Adapted 2026-12-13 for Clash on Apple platforms. Original module and credits:
+# https://github.com/ShiinaWong/stash-configs/blob/main/loon/shiina-adblock-supplement-v0.8.0.plugin
+# Upstream Git blob 1bfffbd4f2c369e4771d926d566d9d83b9ce25b0
+# Maintainer notes and license: https://github.com/ShiinaWong/stash-configs/tree/main/clash
+
+# Additional upstream authors include ddgksf2013, rssvcn and zmqcherish.
+
+[Argument]
+weibo_intl = switch,true,tag=微博净化脚本与复写,desc=控制本插件微博 Script 和 Rewrite；完整停用（含分流与 MitM）请关闭整个插件
+weibo_intl_feed = switch,true,tag=微博信息流与详情广告,desc=启用墨鱼时间线和卡片过滤及 open_app 详情横幅处理；不再猜测五个广告开关
+amap_clean = switch,true,tag=高德页面净化,desc=清理推广与部分推荐和 AI 入口；保留实际路线计算和地图业务接口
+caiyun_clean = switch,true,tag=彩云页面净化,desc=清理首页推广和发现页推荐；保留天气预报及会员信息
+netdisk_clean = switch,true,tag=网盘页面净化,desc=清理广告配置与任务推广；首页精简为文件功能和最近记录
+goofish_clean = switch,true,tag=闲鱼广告补充,desc=补 g-acs 开屏和搜索推广及商品推荐广告；奶思已有的信息流继续由奶思处理
+mailmaster_clean = switch,true,tag=网易邮箱大师推广,desc=清理页面运营推广和任务悬浮入口；保留登录引导及账号信息
+qishui_clean = switch,true,tag=汽水音乐推广,desc=清理广告请求和奖励横幅及热门搜索活动；保留歌曲流与付费接口
+tencentdocs_clean = switch,true,tag=腾讯文档广告,desc=拦截文档服务下的专用广告路径；不修改文档内容
+taopiaopiao_clean = switch,true,tag=淘票票推广,desc=清理广告预加载和横幅及启动弹窗；保留电影推荐和购票功能
+idaily_clean = switch,true,tag=iDaily 系列推广,desc=清理 iDaily 和 iDays 开屏及同系应用交叉推广
+unicom_clean = switch,true,tag=中国联通推广,desc=清理热搜和首页营销背景商城角标及新人推广；保留钱包积分和账户服务
+moji_clean = switch,true,tag=墨迹天气推广,desc=补浮窗商品推广和 banner 区；保留天气工具发现页及短视频；仅匹配 api.moji.com 子域名
+chelaile_clean = switch,true,tag=车来了广告补充,desc=补小程序推广位和详情信息流及 CDN 广告接口；保留公交查询路线规划和原有底栏
+wechat_dxm_assets = switch,true,tag=微信通用广告素材,desc=按已知目录拦广告图片及广告视频；可能留文字或占位；普通图片或视频异常时关闭此项对照
+wechat_article_bottom_ad = switch,true,tag=微信文章文末广告,desc=仅隐藏指定微信网页模板中的广告容器；可关闭对照；有可能保留外层空位
+douban_web = switch,true,tag=豆瓣移动网页净化,desc=沿用墨鱼网页脚本；隐藏唤起 App 横幅并清理网页推广
+netease_extra = switch,true,tag=网易云推广补充,desc=仅拦截活动模板、优惠券配置及评论区插入推广三个接口
+
+[Rule]
+URL-REGEX,"\.log\.",REJECT
+
+[Rewrite]
+request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/(?:bootpreload\.uve|bootrealtime\.uve|boot\.biz)\.weibo\.com\/v\d+\/ad\/realtime(?:\?|$)/ then reject(200)
+request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/ad\/(?:preload|weibointl)(?:\?|$)/ then reject_dict(200)
+request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/sdkapp\.uve\.weibo\.com\/interface\/sdk\/sdkconfig\.php(?:\?|$)/ then reject(404)
+request if ${amap_clean} == true && ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/v\d+\/ai_rec\// then reject_dict(200)
+request if ${amap_clean} == true && ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/ws\/(?:faas\/amap-navigation\/card-service-route-plan|shield\/scene\/recommend)\/?(?:\?|$)/ then reject_dict(200)
+request if ${amap_clean} == true && ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/ws\/(?:boss\/order_web\/\w{8}_information|asa\/ads_attribution)\/?(?:\?|$)/ then reject(200)
+request if ${caiyun_clean} == true && ${url} ~= /^https?:\/\/ad\.cyapi\.cn\/v\d+(?:\/|\?|$)/ then reject(200)
+request if ${netdisk_clean} == true && ${url} ~= /^https?:\/\/pan\.baidu\.com\/(?:feed\/hotlist|queryintent\/queryhint|coins\/center\/notice)\/?(?:\?|$)/ then reject(200)
+request if ${netdisk_clean} == true && ${url} ~= /^https?:\/\/pan\.baidu\.com\/recommend\/shortseries\/list\/?(?:\?|$)/ then reject_dict(200)
+request if ${goofish_clean} == true && ${url} ~= /^https?:\/\/g-acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idlecommerce\.splash\.ads(?:\/\d+(?:\.\d+)*)?\/?(?:\?|$)/ then reject(200)
+request if ${goofish_clean} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.idle\.ad\.expose(?:\/\d+(?:\.\d+)*)?\/?(?:\?|$)/ then reject(200)
+request if ${mailmaster_clean} == true && ${url} ~= /^https?:\/\/dashi\.163\.com\/task-center-api\/fapi\/task(?:\/|\?|$)/ then reject_dict(200)
+request if ${mailmaster_clean} == true && ${url} ~= /^https?:\/\/appconf\.mail\.163\.com\/mailmaster\/api\/config\/function\.do(?:\?|$)/ then reject_dict(200)
+request if ${qishui_clean} == true && ${url} ~= /^https?:\/\/(?:beta-luna\.douyin\.com|api\.qishui\.com)\/luna\/(?:media_ads|ads)(?:\/|\?|$)/ then reject(200)
+request if ${tencentdocs_clean} == true && ${url} ~= /^https?:\/\/docs\.qq\.com\/(?:(?:[^\/?#]+\/)+ad\/|api\/advertise\/)/ then reject(404)
+request if ${idaily_clean} == true && ${url} ~= /^https?:\/\/idaily-cdn\.idailycdn\.com\/api\/intro(?:\/|\?|$)/ then reject(200)
+request if ${idaily_clean} == true && ${url} ~= /^https?:\/\/icity-pres\.2q10\.com\/api\/v\d+\/idly\/common\/launching\/?(?:\?|$)/ then reject(200)
+request if ${idaily_clean} == true && ${url} ~= /^https?:\/\/idaily-cdn\.idailycdn\.com\/app\/idaily_portable\/honored\/?(?:\?|$)/ then reject(200)
+request if ${idaily_clean} == true && ${url} ~= /^https?:\/\/app-cdn\.2q10\.com\/app\/idays\/popups\/?(?:\?|$)/ then reject(200)
+request if ${idaily_clean} == true && ${url} ~= /^https?:\/\/idays-cdn\.2q10\.com\/app\/idays\/app_ad\/?(?:\?|$)/ then reject(200)
+request if ${unicom_clean} == true && ${url} ~= /^https?:\/\/m\.client\.10010\.com\/clientIndex\/api\/v1\/index\/queryIndexExclusiveOffers\/?(?:\?|$)/ then reject(404)
+request if ${moji_clean} == true && ${url} ~= /^https?:\/\/(?![^\/?#]*me\.api\.moji\.com)(?!(?:ad|(?:[a-z0-9-]+\.)*fds)\.api\.moji\.com\/)(?:[a-z0-9-]+\.)+api\.moji\.com\/flycard\/flyCard(?:\/|\?|$)/ then reject(200)
+request if ${moji_clean} == true && ${url} ~= /^https?:\/\/(?![^\/?#]*me\.api\.moji\.com)(?!(?:ad|(?:[a-z0-9-]+\.)*fds)\.api\.moji\.com\/)(?:[a-z0-9-]+\.)+api\.moji\.com\/json\/advertising_goods(?:\/|\?|$)/ then reject(200)
+request if ${chelaile_clean} == true && ${url} ~= /^https?:\/\/(?:(?:cdn\.)?(?:api|web))\.chelaile\.net\.cn\/goocity\/flowPos\/listByPos\/?(?:\?|$)/ then reject(404)
+request if ${chelaile_clean} == true && ${url} ~= /^https?:\/\/cdn\.web\.chelaile\.net\.cn\/info-flow\/index\.html(?:\?|$)/ then reject(200)
+request if ${chelaile_clean} == true && ${url} ~= /^https?:\/\/cdn\.(?:api|web)\.chelaile\.net\.cn\/(?:api\/)?adpub(?:\/|\?|$)/ then reject(200)
+request if ${chelaile_clean} == true && ${url} ~= /^https?:\/\/web\.chelaile\.net\.cn\/adpub(?:\/|\?|$)/ then reject(200)
+request if ${chelaile_clean} == true && ${url} ~= /^https?:\/\/api\.chelaile\.net\.cn\/api\/adpub(?:\/|\?|$)/ then reject(200)
+request if ${chelaile_clean} == true && ${url} ~= /^https?:\/\/web\.chelaile\.net\.cn\/api\/operative_position\/infoflow\/?(?:\?|$)/ then reject(200)
+request if ${wechat_dxm_assets} == true && ${url} ~= /^https?:\/\/wximg\.wxs\.qq\.com\/\d+\/\d+\/snscosdownload\/(?:SH|SZ)\/reserved\/[A-Za-z0-9_-]+(?:\.(?:jpe?g|png|webp|gif|avif))?(?:\?|$)/ then reject_img(200)
+request if ${wechat_dxm_assets} == true && ${url} ~= /^https?:\/\/wxsmw\.wxs\.qq\.com\/\d+\/\d+\/snssvpdownload\/(?:SH|SZ)\/reserved\/ads_svp_video__[A-Za-z0-9_.-]+\.mp4(?:\?|$)/ then reject_video(200)
+response if ${wechat_article_bottom_ad} == true && ${url} ~= /^https:\/\/wxa\.wxs\.qq\.com\/tmpl\/qh\/base_tmpl\.html(?:\?|$)/i then response.body.replace(/<\/head>/i, "<style>#ad_container{display:none!important}</style></head>")
+request if ${netease_extra} == true && ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/e?api\/content\/activity\/music\/jar\/template\/list\/?(?:\?|$)/ then reject(200)
+request if ${netease_extra} == true && ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/e?api\/vipmall\/couponcfg\/get\/?(?:\?|$)/ then reject(200)
+request if ${netease_extra} == true && ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/e?api\/comment\/feed\/inserted\/resources\/?(?:\?|$)/ then reject(200)
+
+[Script]
+response if ${url} ~= /^https?:\/\/(?:bootpreload\.uve|bootrealtime\.uve|boot\.biz)\.weibo\.com\/v\d+\/ad\/preload(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼开屏"
+response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php\?(?:[^&#]*&)*a=get_coopen_ads(?:&|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼广告配置"
+response if ${url} ~= /^https?:\/\/(?:sdkapp\.uve\.weibo\.com\/interface\/sdk\/sdkad\.php|wbapp\.uve\.weibo\.com\/wbapplua\/wbpullad\.lua)(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼SDK"
+response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?a=open_app(?:&|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼详情横幅"
+response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/(?:statuses\/(?:friends\/timeline|friends_timeline|unread_friends_timeline|unread_hot_timeline)|groups\/timeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼时间线"
+response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/cardlist(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼卡片"
+response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/statuses\/(?:container_timeline|container_timeline_topic|video_mixtimeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼新版信息流"
+response if ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/ws\/(?:message\/notice\/list|shield\/frogserver\/aocs\/updatable|shield\/search\/nearbyrec_smart|promotion-web\/resource|faas\/amap-navigation\/main-page|msgbox\/pull|shield\/dsp\/profile\/index\/nodefaas|shield\/search\/new_hotword)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/amap.js") with enable=${amap_clean}, requires_body=true, timeout=10, tag="Shiina-高德-墨鱼页面净化"
+response if ${url} ~= /^https?:\/\/starplucker\.cyapi\.cn\/v\d+\/(?:operation\/(?:homefeatures|banners|features|feeds)|notification\/message_center|config\/cypage|campaigns)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/qx-extra-clean-v0.4.0.js") with enable=${caiyun_clean}, requires_body=true, timeout=10, tag="Shiina-彩云-页面推广"
+response if ${url} ~= /^https?:\/\/pan\.baidu\.com\/(?:api\/getsyscfg|feed\/cardinfos|api\/taskscore\/tasklist)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/qx-extra-clean-v0.4.0.js") with enable=${netdisk_clean}, requires_body=true, timeout=10, tag="Shiina-网盘-页面推广"
+response if ${url} ~= /^https?:\/\/g-acs\.m\.goofish\.com\/gw\/mtop\.taobao\.(?:idle\.user\.strategy\.list|idlemtopsearch\.(?:search\.(?:shade|discover)|item\.search\.activate))(?:\/\d+(?:\.\d+)*)?\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js") with enable=${goofish_clean}, requires_body=true, timeout=10, tag="Shiina-闲鱼-搜索与悬浮推广"
+response if ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.item\.recommend(?:\/\d+(?:\.\d+)*)?\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js") with enable=${goofish_clean}, requires_body=true, timeout=10, tag="Shiina-闲鱼-商品推荐广告"
+response if ${url} ~= /^https?:\/\/appconf\.mail\.163\.com\/mailmaster\/api\/page\/[^?#]*conf\.do(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js") with enable=${mailmaster_clean}, requires_body=true, timeout=10, tag="Shiina-邮箱大师-页面推广"
+response if ${url} ~= /^https?:\/\/(?:beta-luna\.douyin\.com|api\.qishui\.com)\/luna\/(?:me|search-block|activities)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js") with enable=${qishui_clean}, requires_body=true, timeout=10, tag="Shiina-汽水音乐-页面推广"
+response if ${url} ~= /^https?:\/\/acs\.m\.taobao\.com\/gw\/mtop\.film\.(?:independentadvertiseapi\.querypreloadadvertise|mtop(?:independent|item)advertiseapi\.queryadvertise|life\.(?:aristotle|popup)\.get)(?:\/\d+(?:\.\d+)*)?\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js") with enable=${taopiaopiao_clean}, requires_body=true, timeout=10, tag="Shiina-淘票票-推广补充"
+response if ${url} ~= /^https?:\/\/app-cdn\.2q10\.com\/app\/\w+\/honored\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js") with enable=${idaily_clean}, requires_body=true, timeout=10, tag="Shiina-iDaily-交叉推广"
+response if ${url} ~= /^https?:\/\/m\.client\.10010\.com\/(?:search_service\/search\/searchScrollWord|clientIndex\/homefusion\/fuInter)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.6.0.js") with enable=${unicom_clean}, requires_body=true, timeout=10, tag="Shiina-中国联通-营销补充"
+response if ${url} ~= /^https?:\/\/(?![^\/?#]*me\.api\.moji\.com)(?!(?:ad|(?:[a-z0-9-]+\.)*fds)\.api\.moji\.com\/)(?:[a-z0-9-]+\.)+api\.moji\.com\/json\/entrance\/list\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.6.0.js") with enable=${moji_clean}, requires_body=true, timeout=10, tag="Shiina-墨迹天气-横幅补充"
+response if ${url} ~= /^https?:\/\/m\.douban\.com\/(?:home_guide|movie|tv|book|group|music)(?:\/|\?|$)/ && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^text\/html(?:\s*;|$)/i then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/203e38b7b8dd1082ececbd17de3aeb587ac2826c/douban.js") with enable=${douban_web}, requires_body=true, timeout=10, tag="Shiina-豆瓣-网页净化"
+
+[MITM]
+hostname = -www.google.com, bootpreload.uve.weibo.com, bootrealtime.uve.weibo.com, boot.biz.weibo.com, weibointl.api.weibo.cn, weibointl.api.weibo.com, sdkapp.uve.weibo.com, wbapp.uve.weibo.com, api.weibo.cn, api.weibo.com, mapi.weibo.cn, mapi.weibo.com, m5.amap.com, m5-zb.amap.com, center.amap.com, amap-aos-info-nogw.amap.com, ai.amap.com, starplucker.cyapi.cn, ad.cyapi.cn, pan.baidu.com, acs.m.goofish.com, g-acs.m.goofish.com, dashi.163.com, appconf.mail.163.com, beta-luna.douyin.com, api.qishui.com, docs.qq.com, acs.m.taobao.com, app-cdn.2q10.com, idaily-cdn.idailycdn.com, icity-pres.2q10.com, idays-cdn.2q10.com, m.client.10010.com, *.api.moji.com, web.chelaile.net.cn, api.chelaile.net.cn, cdn.api.chelaile.net.cn, cdn.web.chelaile.net.cn, wximg.wxs.qq.com, wxsmw.wxs.qq.com, wxa.wxs.qq.com, m.douban.com, interface.music.163.com, interface0.music.163.com, interface1.music.163.com, interface2.music.163.com, interface3.music.163.com, interface4.music.163.com, interface5.music.163.com, interface6.music.163.com, interface7.music.163.com, interface8.music.163.com, interface9.music.163.com
