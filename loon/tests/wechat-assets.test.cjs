@@ -1,9 +1,9 @@
 "use strict";
+const {readNaisi} = require("./naisi.cjs");
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const crypto=require("node:crypto");
 const plugin=fs.readFileSync(path.join(__dirname,"../shiina-adblock-supplement-v0.8.0.plugin"),"utf8");
 const control="wechat_dxm_assets"; // Keep v0.6 saved switch preferences.
 const lines=plugin.split("\n").filter(l=>/^request if/.test(l)&&l.includes("${"+control+"}"));
@@ -98,25 +98,25 @@ test("turning off the existing WeChat switch disables both generic media handler
   for(const url of [...freshImages,...freshVideos])assert.equal(hits(url,false).length,0);
 });
 test("generic WeChat URLs do not duplicate the audited milk URL or domain rules",async()=>{
-  let bytes;
-  if(process.env.MILK_PLUGIN)bytes=fs.readFileSync(process.env.MILK_PLUGIN);
-  else{
-    const response=await fetch("https://raw.githubusercontent.com/fmz200/wool_scripts/58f6cce6dbd5c5fe50c2998938f9c2ba631a7c18/Loon/plugin/blockAds.plugin",{signal:AbortSignal.timeout(15000)});
-    assert.equal(response.status,200);bytes=Buffer.from(await response.arrayBuffer());
+  const milk = await readNaisi();
+  const media = [...previousImages.map(id=>imagePrefix+id), ...freshImages, ...freshVideos];
+  milk.assertSeparate(media.flatMap(u=>[u, u+"?test=1"]));
+});
+test("article footer CSS stays on the template and leaves WeChat media and articles alone", async () => {
+  const footer=plugin.split("\n").filter(l=>l.startsWith("response if") && l.includes("${wechat_article_bottom_ad}"));
+  assert.equal(footer.length,1);
+  assert.ok(plugin.includes("wechat_article_bottom_ad = switch,true,"));
+  assert.ok(footer[0].includes("${wechat_article_bottom_ad} == true"));
+  assert.ok(footer[0].includes("#ad_container{display:none!important}"));
+  const re=urlRegex(footer[0]);
+  const template="https://wxa.wxs.qq.com/tmpl/qh/base_tmpl.html";
+  for(const u of [template, template+"?sample=1"]) {
+    assert.ok(re.test(u)); assert.equal(hits(u).length,0);
   }
-  assert.equal(crypto.createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex"),"a699c8de8b6e82be3d46c03fc126a1749fe002f4");
-  const rules=[],unparsed=[];
-  for(const line of bytes.toString("utf8").split("\n")){
-    if(/^(request|response) if/.test(line)){
-      try{const re=urlRegex(line);if(re)rules.push(re);else unparsed.push(line);}catch{unparsed.push(line);}
-    }
-    const [kind,value,policy]=line.split(",").map(s=>s.trim());
-    if(/^REJECT/.test(policy||""))for(const host of ["wximg.wxs.qq.com","wxsmw.wxs.qq.com"]){
-      const blocked=kind==="DOMAIN"?host===value:kind==="DOMAIN-SUFFIX"?host===value||host.endsWith("."+value):kind==="DOMAIN-KEYWORD"?host.includes(value):false;
-      assert.equal(blocked,false,"Base domain reject must not hide the new rule");
-    }
+  assert.ok(plugin.match(/^hostname = (.+)$/m)[1].split(", ").includes("wxa.wxs.qq.com"));
+  for(const u of [...freshImages, ...freshVideos, "https://mp.weixin.qq.com/s/example",
+    template+"_extra", template.replace("wxa.","wximg."), template.replace(".com/",".com.example.test/")]) {
+    assert.equal(re.test(u),false,u);
   }
-  assert.ok(rules.length>1000);
-  assert.deepEqual(unparsed.filter(l=>/wximg|wxsmw|wxs|weixin/.test(l)),[]);
-  for(const url of [...previousImages.map(id=>imagePrefix+id),...freshImages,...freshVideos])assert.equal(rules.filter(re=>re.test(url+"?test=1")).length,0);
+  (await readNaisi()).assertSeparate([template, template+"?sample=1"]);
 });

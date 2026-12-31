@@ -13,8 +13,8 @@
 | [公开主模板](mars/Loon_奶思家宽_2026.11.25-r6.template.conf) | 1 个自动组、1 个筛选器、1 条家宽链、2 个去广告插件（奶思 + Shiina）及 1 个手动检测插件；只含占位参数 |
 | [家宽出口手动检测](docs/ipquality.md) | 基础信息、风险、流媒体与 AI；当前分流、隐藏 IP、手动运行 |
 | [填写与维护](mars/README.md) | 在本地填写机场和家宽，之后在手机更新订阅 |
-| [Shiina 补充](shiina-adblock-supplement-v0.8.0.plugin) | 补充奶思尚未覆盖的已核对样例；r5 新增四项 Quantumult 对应功能 |
-| [本次核对与精简记录](docs/naisi-cleanup-20261125.md) | 上游版本、保留理由、归档范围及验证方式 |
+| [Shiina 功能补充 v0.8.3](shiina-adblock-supplement-v0.8.0.plugin) | 搭配奶思 2026-12-27 修复版，保留微博轻享版等独立处理 |
+| [11 月核对与精简记录](docs/naisi-cleanup-20261125.md) | 上游版本、保留理由、归档范围及验证方式 |
 | [变更记录](CHANGELOG.md) | 模板与可选补充的版本历史 |
 
 已有私人配置继续使用本地/iCloud 文件。公开模板里的订阅、家宽参数均为无效占位，使用前在本地填写；证书也在本人设备生成或保留。公开模板不自动覆盖手机配置。
@@ -38,15 +38,15 @@ GitHub 文件为公开占位模板。手机私人配置单独同步到 iCloud，
 
 ## 去广告：奶思与 Shiina 补充
 
-r4 已在奶思基础上启用 Shiina 补充。补充提供独立的接口和字段处理，涵盖：微博、高德、彩云、百度网盘、闲鱼、网易邮箱大师、汽水音乐、腾讯文档、淘票票、iDaily、中国联通、墨迹天气、车来了、微信素材。
-
-r5 已包含下面的版本化插件地址。补充插件 **v0.8.0** 新增 Safari 快捷搜索、Google 中国域名跳转、豆瓣网页净化和网易云三处推广拦截。完整对照、搜索用法和未迁移项见 [Quantumult 对照记录](docs/quantum-comparison-20261125.md)。
+先更新奶思「广告拦截&净化合集」，确认插件日期为 **2026-12-27 或更新**，再刷新「Shiina 功能补充」。沿用下面的订阅地址，文件名中保留了 v0.8.0，当前插件内显示 **v0.8.3**。安装过这条订阅的用户直接刷新即可。
 
 ```text
 https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/shiina-adblock-supplement-v0.8.0.plugin
 ```
 
-各应用开关默认开启；可按需关闭不用的项。停用整个插件可同时移除其分流与 MitM。避免同时启用相同 App 的另一套响应脚本。微信素材处理可能留下文字或占位；普通图片、视频异常时关闭该项对照。
+- 微博常用开屏、SDK、卡片和时间线主要由奶思处理。补充保留轻享版的开屏配置、详情横幅以及其他未覆盖接口。下划线路径 `/2/statuses/friends_timeline` 使用单独的 JSON 正文复写，详见[变更记录](CHANGELOG.md)。
+- 高德、彩云、百度网盘、闲鱼、邮箱大师、汽水音乐、腾讯文档、淘票票、iDaily、中国联通、墨迹天气、车来了、微信、哔咔和网易云音乐等保留原有补充。微信素材或文末广告可分别关闭。
+- Safari 快捷搜索、Google 中国域名跳转和豆瓣移动网页净化沿用原有开关。用法见 [Quantumult 对照记录](docs/quantum-comparison-20261125.md)。
 
 [SideStore 本地回环](https://github.com/ShiinaWong/loon-plugins) 是独立功能，继续保留在原仓库；本主模板没有默认启用它。
 
@@ -58,12 +58,10 @@ https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/shiina-adbl
 
 ## 验证
 
-77 项离线测试使用固定奶思和墨鱼快照，涵盖代表性 URL 重叠、开关、字段保留、异常响应和脚本行为。测试在仓库根目录运行：
+测试使用固定版本的奶思和墨鱼资源，检查域名、URL 分流、新旧复写和脚本、开关、正常业务和异常响应。运行环境需有 Node.js，微博原生 JSON 复写的回放还需 `jq`。在仓库根目录运行以下命令。
 
 ```sh
 node --test loon/tests/*.test.cjs
 ```
 
-默认下载固定公开上游；离线时可用 `MILK_PLUGIN`、`WEIBO_UPSTREAM_SCRIPT`、`AMAP_UPSTREAM_SCRIPT`、`DOUBAN_UPSTREAM_SCRIPT`、`IPQUALITY_CORE` 指定原始文件，测试会校验 Git blob SHA。测试范围见核对记录，手机上的完整链和广告效果仍以实测为准。
-
-上一版 r5 保留原样。当前 r6 新增一个手动检测插件，原奶思与 Shiina 功能补充保持；日常刷新插件即可。SideStore 未启用。
+默认下载固定的公开资源。离线测试时，可通过 `MILK_PLUGIN`、`WEIBO_UPSTREAM_SCRIPT`、`AMAP_UPSTREAM_SCRIPT`、`DOUBAN_UPSTREAM_SCRIPT` 和 `IPQUALITY_CORE` 指向各自的原始文件。测试会校验 Git 对象 ID。升级奶思比对基准时，统一更新 [naisi.cjs](tests/naisi.cjs) 中的提交、文件标识及核对后的规则数。手机实际加载版本和拦截效果需在 Loon 上核实。

@@ -1,4 +1,5 @@
 "use strict";
+const {readNaisi} = require("./naisi.cjs");
 const {test, before} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -8,7 +9,6 @@ const crypto = require("node:crypto");
 const plugin = fs.readFileSync(path.join(__dirname, "../shiina-adblock-supplement-v0.8.0.plugin"), "utf8");
 const ownSource = fs.readFileSync(path.join(__dirname, "../scripts/qx-extra-clean-v0.4.0.js"), "utf8");
 const amapURL = "https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/amap.js";
-const milkURL = "https://raw.githubusercontent.com/fmz200/wool_scripts/58f6cce6dbd5c5fe50c2998938f9c2ba631a7c18/Loon/plugin/blockAds.plugin";
 let amapSource, milk;
 async function pinned(url, envName, blob) {
   let bytes;
@@ -24,7 +24,7 @@ async function pinned(url, envName, blob) {
 before(async () => {
   [amapSource, milk] = await Promise.all([
     pinned(amapURL, "AMAP_UPSTREAM_SCRIPT", "578533ad02749c09431997fc3ab70421d51953da"),
-    pinned(milkURL, "MILK_PLUGIN", "a699c8de8b6e82be3d46c03fc126a1749fe002f4")
+    readNaisi()
   ]);
 });
 function urlRegex(line) {
@@ -74,7 +74,8 @@ test("every declared URL guard compiles, options bind to declared switches, MitM
   assert.ok(responseLines.find(l => l.includes(amapURL)));
   const hosts = plugin.match(/^hostname = (.+)$/m)[1].split(", ");
   assert.equal(new Set(hosts).size, hosts.length);
-  assert.equal(hosts.filter(h => /weibo\.(?:cn|com)$|amap\.com$|cyapi\.cn$|^pan\.baidu\.com$/.test(h)).length, 19);
+  for (const host of ["m5.amap.com","m5-zb.amap.com","center.amap.com","amap-aos-info-nogw.amap.com",
+    "ai.amap.com","starplucker.cyapi.cn","ad.cyapi.cn","pan.baidu.com"]) assert.ok(hosts.includes(host),host);
   assert.ok(hosts.every(h => h === "*.api.moji.com" || /^[a-z0-9.-]+$/.test(h)));
   assert.ok(!hosts.some(h => /openai|chatgpt|anthropic/.test(h)));
 });
@@ -104,16 +105,10 @@ test("account, weather forecast, file operations, route calculation and adjacent
   }
 });
 test("selected scripts are not intercepted by the audited milk Rewrite/Script rules", () => {
-  const candidateLines = milk.split("\n").filter(l => /^(request|response) if/.test(l));
-  const relevant = candidateLines.filter(l => /amap|cyapi|caiyun|pan\\.baidu/.test(l));
-  for (const line of relevant) assert.ok(urlRegex(line), "Relevant rule must be examined");
-  const rules = candidateLines.flatMap(line => {
-    try { const re = urlRegex(line); return re ? [{line,re}] : []; } catch { return []; }
-  });
-  for (const url of samples) {
-    assert.deepEqual(rules.filter(r => r.re.test(url + "?sample=1")).map(r => r.line), [], url);
-  }
-  // These existing milk routes are deliberately left to that plugin.
+  const expanded = samples.flatMap(u => u.includes("m5.amap.com")
+    ? ["m5","m5-zb","center","amap-aos-info-nogw","ai"].map(prefix=>u.replace("m5.amap",prefix+".amap")) : [u]);
+  milk.assertSeparate(expanded.flatMap(u => [u, u + "?sample=1", u + "/?sample=1"]));
+  // Keep adjacent activity and startup paths outside this supplement.
   for (const url of ["https://m5.amap.com/ws/valueadded/alimama/splash_screen",
     "https://wrapper.cyapi.cn/v1/activity?type_id=A03", "https://api.caiyunapp.com/v1/activity",
     "https://afd.baidu.com/afd/entry", bd("rest/2.0/pcs/ad")]) assert.equal(hits(url).length, 0);
@@ -125,6 +120,7 @@ test("new request rejections target dedicated promotion paths", () => {
     bd("feed/hotlist"), bd("queryintent/queryhint"), bd("coins/center/notice"), bd("recommend/shortseries/list")]) {
     assert.equal(hits(url).length, 1, url);
     assert.ok(hits(url)[0].startsWith("request"));
+    milk.assertSeparate([url, url + "?sample=1"]);
   }
 });
 test("Caiyun clears promotional arrays while preserving metadata and native features", () => {

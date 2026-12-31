@@ -1,14 +1,14 @@
-# 插件版本：v0.8.2
-# 更新时间：2026-11-26 09:04:14（北京时间）
-# 本次变更：微信文章模板中隐藏文末广告容器；保留原有素材拦截与哔咔规则。
+# 插件版本：v0.8.3
+# 更新时间：2026-12-31 08:20:26（北京时间）
+# 本次变更：适配 2026-12-27 奶思合集，移除微博 SDK 直连及重复拦截，保留轻享版和未覆盖接口。
 #!name = Shiina 功能补充
-#!desc = v0.8.2｜奶思之外的去广告与网页功能；新增微信文末广告开关。Safari 快捷搜索需默认搜索引擎设为 DuckDuckGo。
+#!desc = v0.8.3｜配合 2026-12-27 及以后版本的奶思合集，补充微博轻享版等应用的去广告与网页功能。Safari 快捷搜索需将默认搜索引擎设为 DuckDuckGo。
 #!author = ShiinaWong；规则及字段参考：ddgksf2013、rssvcn；微博：ddgksf2013、zmqcherish
 #!homepage = https://github.com/ShiinaWong/stash-configs/tree/main/loon
 #!raw-url = https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/shiina-adblock-supplement-v0.8.0.plugin
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(983)
-#!date = 2026-11-26
+#!date = 2026-12-31
 #!tag = 去广告,补充,Shiina
 #!type = normal
 
@@ -19,8 +19,8 @@
 # 原始抓包、Cookie、Token、个人配置及节点凭据不得提交至公开仓库。
 
 [Argument]
-weibo_intl = switch,true,tag=微博净化脚本与复写,desc=控制本插件微博 Script 和 Rewrite；完整停用（含分流与 MitM）请关闭整个插件
-weibo_intl_feed = switch,true,tag=微博信息流与详情广告,desc=启用墨鱼时间线和卡片过滤及 open_app 详情横幅处理；不再猜测五个广告开关
+weibo_intl = switch,true,tag=微博净化脚本与复写,desc=控制轻享版开屏及奶思尚未覆盖的微博接口。奶思的规则独立生效
+weibo_intl_feed = switch,true,tag=微博信息流与详情广告,desc=控制轻享版详情横幅、friends_timeline 广告字段和其他补充信息流
 
 amap_clean = switch,true,tag=高德页面净化,desc=清理推广与部分推荐和 AI 入口；保留实际路线计算和地图业务接口
 caiyun_clean = switch,true,tag=彩云页面净化,desc=清理首页推广和发现页推荐；保留天气预报及会员信息
@@ -48,16 +48,18 @@ netease_extra = switch,true,tag=网易云推广补充,desc=仅拦截活动模板
 # 哔咔：独立广告主机，供弹窗、横幅配置和素材使用；不拦漫画 API 或图床。
 DOMAIN,pica-ad-api.diwodiwo.xyz,REJECT
 
-# 与 Quantumult 微博配置保持一致：SDK 返回交给脚本处理。
-DOMAIN,sdkapp.uve.weibo.com,DIRECT
-DOMAIN,adstrategy.biz.weibo.com,REJECT
+# 保留独立广告域名。微博 SDK 和 biz.weibo.com 由奶思处理。
 DOMAIN-SUFFIX,api.touch-moblie.com,REJECT
 
 [Rewrite]
-# 实时开屏、专用广告接口与 SDK 配置；预加载由下方脚本处理。
-request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/(?:bootpreload\.uve|bootrealtime\.uve|boot\.biz)\.weibo\.com\/v\d+\/ad\/realtime(?:\?|$)/ then reject(200)
-request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/ad\/(?:preload|weibointl)(?:\?|$)/ then reject_dict(200)
-request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/sdkapp\.uve\.weibo\.com\/interface\/sdk\/sdkconfig\.php(?:\?|$)/ then reject(404)
+# 奶思已拒绝 bootpreload、boot.biz 和 SDK 主机，并处理 bootrealtime 的单数字版本。
+request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/bootrealtime\.uve\.weibo\.com\/v\d{2,}\/ad\/realtime(?:\?|$)/ then reject(200)
+# 排除奶思的 api.weibo.cn/2/ad/preload 和 api 主机带查询的单数字版本 ad/weibointl。
+request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/(?!api\.weibo\.cn\/2\/ad\/preload)(?!api\.weibo\.c(?:n|om)\/\d\/ad\/weibointl\?)m?api\.weibo\.c(?:n|om)\/\d+\/ad\/(?:preload|weibointl)(?:\?|$)/ then reject_dict(200)
+
+# 奶思的脚本入口同时匹配两种路径，脚本内部仅识别 friends/timeline。
+# 仅为下划线路径过滤明确的广告字段。正文复写生效时 Loon 跳过响应脚本。
+response if ${weibo_intl} == true && ${weibo_intl_feed} == true && ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/2\/statuses\/friends_timeline(?:\?|$)/ && ${response.status} == 200 then response.json.jq(`if type == "object" and (.statuses | type == "array") and .error == null and (.error_code // 0) == 0 and (.code == null or .code == 0 or .code == 200) and .ok != 0 and .ok != false then del(.ad, .advertises) | .statuses |= map(select((try (.mblogtypename == "广告" or .mblogtypename == "热推" or .promotion.type == "ad" or .page_info.actionlog.source == "ad" or .content_auth_info.content_auth_title == "广告") catch false) | not)) else . end`)
 
 # 高德：仅补充奶思未处理的推广接口；不接管其 valueadded 开屏拦截。
 request if ${amap_clean} == true && ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/v\d+\/ai_rec\// then reject_dict(200)
@@ -187,16 +189,15 @@ request if ${netease_extra} == true && ${url} ~= /^https?:\/\/interface\d?\.musi
 request if ${netease_extra} == true && ${url} ~= /^https?:\/\/interface\d?\.music\.163\.com\/e?api\/comment\/feed\/inserted\/resources\/?(?:\?|$)/ then reject(200)
 
 [Script]
-# 开屏保留广告 ID，调整展示日期、时长与次数；get_coopen_ads 返回 data={display_ad:1}。
-# SDK PHP 保留原脚本的 OK 后缀；open_app 的 a 参数需位于首位，与当前抓包一致。
-# 时间线、卡片沿用上游广告与推荐元素过滤；不再使用 v0.2.0 的五个字段推测。
-response if ${url} ~= /^https?:\/\/(?:bootpreload\.uve|bootrealtime\.uve|boot\.biz)\.weibo\.com\/v\d+\/ad\/preload(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼开屏"
-response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php\?(?:[^&#]*&)*a=get_coopen_ads(?:&|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼广告配置"
-response if ${url} ~= /^https?:\/\/(?:sdkapp\.uve\.weibo\.com\/interface\/sdk\/sdkad\.php|wbapp\.uve\.weibo\.com\/wbapplua\/wbpullad\.lua)(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼SDK"
-response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?a=open_app(?:&|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼详情横幅"
-response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/(?:statuses\/(?:friends\/timeline|friends_timeline|unread_friends_timeline|unread_hot_timeline)|groups\/timeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼时间线"
-response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/cardlist(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼卡片"
-response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/\d+\/statuses\/(?:container_timeline|container_timeline_topic|video_mixtimeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼新版信息流"
+# bootrealtime 上的 preload 仍由墨鱼脚本处理。奶思负责 bootpreload、boot.biz 和 SDK。
+# 轻享版仅匹配单一操作参数。open_app 需排在首位以匹配原脚本。
+# 除上面的 friends_timeline 外，/2/ 信息流及 api 主机的单数字版本 v_f 数字卡片交给奶思。
+response if ${url} ~= /^https?:\/\/bootrealtime\.uve\.weibo\.com\/v\d+\/ad\/preload(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼开屏"
+response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php\?(?:(?!a=)[^&#]*&)*a=get_coopen_ads(?:&(?!a=)[^&#]*)*$/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼广告配置"
+response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?a=open_app(?:&(?!a=)[^&#]*)*$/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼详情横幅"
+response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/(?:statuses\/(?:friends\/timeline|friends_timeline|unread_friends_timeline|unread_hot_timeline)|groups\/timeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼时间线"
+response if ${url} ~= /^https?:\/\/(?!api\.weibo\.c(?:n|om)\/\d\/cardlist\?v_f=\d)m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/cardlist(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼卡片"
+response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/statuses\/(?:container_timeline|container_timeline_topic|video_mixtimeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼新版信息流"
 
 # 高德仅使用已审阅的 QX 同源脚本；主机范围与原 QX MitM 列表一致。
 response if ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/ws\/(?:message\/notice\/list|shield\/frogserver\/aocs\/updatable|shield\/search\/nearbyrec_smart|promotion-web\/resource|faas\/amap-navigation\/main-page|msgbox\/pull|shield\/dsp\/profile\/index\/nodefaas|shield\/search\/new_hotword)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/amap.js") with enable=${amap_clean}, requires_body=true, timeout=10, tag="Shiina-高德-墨鱼页面净化"
@@ -223,4 +224,4 @@ response if ${url} ~= /^https?:\/\/(?![^\/?#]*me\.api\.moji\.com)(?!(?:ad|(?:[a-
 response if ${url} ~= /^https?:\/\/m\.douban\.com\/(?:home_guide|movie|tv|book|group|music)(?:\/|\?|$)/ && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^text\/html(?:\s*;|$)/i then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/203e38b7b8dd1082ececbd17de3aeb587ac2826c/douban.js") with enable=${douban_web}, requires_body=true, timeout=10, tag="Shiina-豆瓣-网页净化"
 
 [Mitm]
-hostname = bootpreload.uve.weibo.com, bootrealtime.uve.weibo.com, boot.biz.weibo.com, weibointl.api.weibo.cn, weibointl.api.weibo.com, sdkapp.uve.weibo.com, wbapp.uve.weibo.com, api.weibo.cn, api.weibo.com, mapi.weibo.cn, mapi.weibo.com, m5.amap.com, m5-zb.amap.com, center.amap.com, amap-aos-info-nogw.amap.com, ai.amap.com, starplucker.cyapi.cn, ad.cyapi.cn, pan.baidu.com, acs.m.goofish.com, g-acs.m.goofish.com, dashi.163.com, appconf.mail.163.com, beta-luna.douyin.com, api.qishui.com, docs.qq.com, acs.m.taobao.com, app-cdn.2q10.com, idaily-cdn.idailycdn.com, icity-pres.2q10.com, idays-cdn.2q10.com, m.client.10010.com, *.api.moji.com, web.chelaile.net.cn, api.chelaile.net.cn, cdn.api.chelaile.net.cn, cdn.web.chelaile.net.cn, wximg.wxs.qq.com, wxsmw.wxs.qq.com, wxa.wxs.qq.com, duckduckgo.com, google.cn, www.google.cn, g.cn, www.g.cn, m.douban.com, interface.music.163.com, interface0.music.163.com, interface1.music.163.com, interface2.music.163.com, interface3.music.163.com, interface4.music.163.com, interface5.music.163.com, interface6.music.163.com, interface7.music.163.com, interface8.music.163.com, interface9.music.163.com
+hostname = bootrealtime.uve.weibo.com, weibointl.api.weibo.cn, weibointl.api.weibo.com, api.weibo.cn, api.weibo.com, mapi.weibo.cn, mapi.weibo.com, m5.amap.com, m5-zb.amap.com, center.amap.com, amap-aos-info-nogw.amap.com, ai.amap.com, starplucker.cyapi.cn, ad.cyapi.cn, pan.baidu.com, acs.m.goofish.com, g-acs.m.goofish.com, dashi.163.com, appconf.mail.163.com, beta-luna.douyin.com, api.qishui.com, docs.qq.com, acs.m.taobao.com, app-cdn.2q10.com, idaily-cdn.idailycdn.com, icity-pres.2q10.com, idays-cdn.2q10.com, m.client.10010.com, *.api.moji.com, web.chelaile.net.cn, api.chelaile.net.cn, cdn.api.chelaile.net.cn, cdn.web.chelaile.net.cn, wximg.wxs.qq.com, wxsmw.wxs.qq.com, wxa.wxs.qq.com, duckduckgo.com, google.cn, www.google.cn, g.cn, www.g.cn, m.douban.com, interface.music.163.com, interface0.music.163.com, interface1.music.163.com, interface2.music.163.com, interface3.music.163.com, interface4.music.163.com, interface5.music.163.com, interface6.music.163.com, interface7.music.163.com, interface8.music.163.com, interface9.music.163.com

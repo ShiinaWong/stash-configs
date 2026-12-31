@@ -1,28 +1,16 @@
 "use strict";
+const {readNaisi} = require("./naisi.cjs");
 const {test, before} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const crypto = require("node:crypto");
 const plugin = fs.readFileSync(path.join(__dirname, "../shiina-adblock-supplement-v0.8.0.plugin"), "utf8");
 const source = fs.readFileSync(path.join(__dirname, "../scripts/moyu-extra-clean-v0.5.0.js"), "utf8");
 const sourceURL = "https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/scripts/moyu-extra-clean-v0.5.0.js";
-const milkURL = "https://raw.githubusercontent.com/fmz200/wool_scripts/58f6cce6dbd5c5fe50c2998938f9c2ba631a7c18/Loon/plugin/blockAds.plugin";
 const controls = ["goofish_clean", "mailmaster_clean", "qishui_clean", "tencentdocs_clean", "taopiaopiao_clean", "idaily_clean"];
 let milk;
-before(async () => {
-  let bytes;
-  if (process.env.MILK_PLUGIN) bytes = fs.readFileSync(process.env.MILK_PLUGIN);
-  else {
-    const response = await fetch(milkURL, {signal: AbortSignal.timeout(15000)});
-    assert.equal(response.status, 200);
-    bytes = Buffer.from(await response.arrayBuffer());
-  }
-  assert.equal(crypto.createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex"),
-    "a699c8de8b6e82be3d46c03fc126a1749fe002f4");
-  milk = bytes.toString("utf8");
-});
+before(async () => { milk = await readNaisi(); });
 function urlRegex(line) {
   const match = line.match(/\$\{url\} ~= \/((?:\\.|[^\\])*?)\/([ims]*)(?=\s*(?:then|as\s|&&|\|\||\)))/);
   return match ? new RegExp(match[1], match[2]) : null;
@@ -129,9 +117,8 @@ test("v0.5 adds six independent switches, precise MitM and versioned scripts", (
     }
   }
   const hosts = plugin.match(/^hostname = (.+)$/m)[1].split(", ");
-  const fourthBatch = new Set(["m.client.10010.com", "*.api.moji.com", "web.chelaile.net.cn", "api.chelaile.net.cn", "cdn.api.chelaile.net.cn", "cdn.web.chelaile.net.cn", "wximg.wxs.qq.com", "wxsmw.wxs.qq.com"]);
-  const quantumHosts = new Set(["duckduckgo.com", "google.cn", "www.google.cn", "g.cn", "www.g.cn", "m.douban.com", "interface.music.163.com", "interface0.music.163.com", "interface1.music.163.com", "interface2.music.163.com", "interface3.music.163.com", "interface4.music.163.com", "interface5.music.163.com", "interface6.music.163.com", "interface7.music.163.com", "interface8.music.163.com", "interface9.music.163.com"]);
-  assert.equal(hosts.filter(host => !fourthBatch.has(host) && !quantumHosts.has(host)).length,31);
+  const selectedHosts = new Set([...responseSamples,...requestSamples].map(u => new URL(u).hostname));
+  assert.equal(selectedHosts.size,12);
   assert.equal(new Set(hosts).size,hosts.length);
   assert.ok(hosts.every(host => host === "*.api.moji.com" || /^[a-z0-9.-]+$/.test(host)));
   for (const url of [...responseSamples,...requestSamples]) assert.ok(hosts.includes(new URL(url).hostname),url);
@@ -164,28 +151,16 @@ test("foreign hosts and path suffixes cannot inherit a valid app rule", () => {
     assert.deepEqual(run(u.href,{banner:{},data:{returnValue:[1]}}),{});
   }
 });
-test("new endpoints do not overlap the audited base plugin's parseable URL rules", () => {
-  const lines=milk.split("\n").filter(line=>/^(request|response) if/.test(line));
-  const rules=[],unparsed=[];
-  for(const line of lines) {
-    try { const re=urlRegex(line); if(re) rules.push({line,re});else unparsed.push(line); }
-    catch { unparsed.push(line); }
-  }
-  assert.ok(rules.length>1000,"The full base plugin must be scanned");
-  // Node cannot parse some unrelated ICU syntax. Never silently skip a relevant rule.
-  assert.deepEqual(unparsed.filter(line=>/goofish|mailmaster|appconf|qishui|luna|mtop.*film|idaily|idays|2q10|docs/.test(line)),[]);
-  for(const url of [...responseSamples,...requestSamples]) {
-    const matches=rules.filter(rule=>rule.re.test(url+"?sample=1")).map(rule=>rule.line);
-    assert.deepEqual(matches,[],url);
+test("supplemental endpoints avoid Naisi's current and legacy URL handlers", () => {
+  for (const u of [...responseSamples, ...requestSamples]) {
+    for (const url of [u, u + "?sample=1", u.replace("https:", "http:")]) {
+      assert.deepEqual(milk.urlHits(url), [], url);
+    }
   }
 });
-test("base DOMAIN, DOMAIN-SUFFIX and DOMAIN-KEYWORD rejects do not swallow new app hosts", () => {
-  const rules=milk.split("\n").map(line=>line.split(",").map(s=>s.trim())).filter(parts=>
-    ["DOMAIN","DOMAIN-SUFFIX","DOMAIN-KEYWORD"].includes(parts[0]) && /^REJECT/.test(parts[2]||""));
-  for(const host of new Set([...responseSamples,...requestSamples].map(url=>new URL(url).hostname))) {
-    const blocked=rules.filter(([type,value])=>type==="DOMAIN" ? host===value :
-      type==="DOMAIN-SUFFIX" ? host===value||host.endsWith("."+value) : host.includes(value));
-    assert.deepEqual(blocked,[],host);
+test("base DOMAIN, DOMAIN-SUFFIX and DOMAIN-KEYWORD rules leave these hosts available", () => {
+  for (const host of new Set([...responseSamples,...requestSamples].map(url => new URL(url).hostname))) {
+    assert.deepEqual(milk.domainHits(host), [], host);
   }
 });
 test("Goofish removes explicit mamaAD cards and retains all other and unknown cards", () => {

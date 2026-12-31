@@ -1,26 +1,15 @@
 "use strict";
+const {readNaisi} = require("./naisi.cjs");
 const {test, before} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const crypto = require("node:crypto");
 const plugin = fs.readFileSync(path.join(__dirname,"../shiina-adblock-supplement-v0.8.0.plugin"),"utf8");
 const source = fs.readFileSync(path.join(__dirname,"../scripts/moyu-extra-clean-v0.6.0.js"),"utf8");
 const controls = ["unicom_clean","moji_clean","chelaile_clean"];
 let milk;
-before(async () => {
-  const url = "https://raw.githubusercontent.com/fmz200/wool_scripts/58f6cce6dbd5c5fe50c2998938f9c2ba631a7c18/Loon/plugin/blockAds.plugin";
-  let bytes;
-  if (process.env.MILK_PLUGIN) bytes = fs.readFileSync(process.env.MILK_PLUGIN);
-  else {
-    const response = await fetch(url,{signal:AbortSignal.timeout(15000)});
-    assert.equal(response.status,200);
-    bytes = Buffer.from(await response.arrayBuffer());
-  }
-  assert.equal(crypto.createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex"),"a699c8de8b6e82be3d46c03fc126a1749fe002f4");
-  milk = bytes.toString("utf8");
-});
+before(async () => { milk = await readNaisi(); });
 function urlRegex(line) {
   const match=line.match(/\$\{url\} ~= \/((?:\\.|[^\\])*?)\/([ims]*)(?=\s*(?:then|as\s|&&|\|\||\)))/);
   return match ? new RegExp(match[1],match[2]) : null;
@@ -93,7 +82,6 @@ test("fourth batch has three independent controls, two scripts and nine requests
     }
   }
   const hosts=plugin.match(/^hostname = (.+)$/m)[1].split(", ");
-  assert.equal(hosts.length,56);
   assert.equal(new Set(hosts).size,hosts.length);
   assert.deepEqual(hosts.filter(h=>/[?*]/.test(h)),["*.api.moji.com"]);
   for(const u of [...responseSamples,...requestSamples]) {
@@ -127,20 +115,7 @@ test("fourth-batch host lookalikes and query-only matches do not trigger",()=>{
   }
 });
 test("fourth-batch URLs avoid audited milk URL and domain rejects",()=>{
-  const rules=[],unparsed=[];
-  for(const line of milk.split("\n").filter(l=>/^(request|response) if/.test(l))) {
-    try {const re=urlRegex(line);if(re)rules.push(re);else unparsed.push(line);}catch{unparsed.push(line);}
-  }
-  assert.ok(rules.length>1000);
-  assert.deepEqual(unparsed.filter(l=>/moji|10010|chelaile/.test(l)),[]);
-  const domains=milk.split("\n").map(l=>l.split(",").map(s=>s.trim())).filter(p=>
-    ["DOMAIN","DOMAIN-SUFFIX","DOMAIN-KEYWORD"].includes(p[0]) && /^REJECT/.test(p[2]||""));
-  for(const u of [...responseSamples,...requestSamples]) {
-    assert.equal(rules.filter(re=>re.test(u+"?sample=1")).length,0,u);
-    const h=new URL(u).hostname;
-    const blocked=domains.filter(([t,v])=>t==="DOMAIN"?h===v:t==="DOMAIN-SUFFIX"?h===v||h.endsWith("."+v):h.includes(v));
-    assert.deepEqual(blocked,[],h);
-  }
+  milk.assertSeparate([...responseSamples,...requestSamples].flatMap(u => [u,u+"?sample=1",u.replace("https:", "http:")]));
 });
 test("Unicom clears only the known search promotion array",()=>{
   const input={code:"0000","113000004":[{title:"synthetic promotion"}],history:["keep"],account:{balance:42},other:[1]};

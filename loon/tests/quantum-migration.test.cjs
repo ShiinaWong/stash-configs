@@ -1,4 +1,5 @@
 "use strict";
+const {readNaisi} = require("./naisi.cjs");
 const {test,before}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -23,14 +24,20 @@ function dispatch(url,options={}){
 let milk,douban;
 async function pinned(url,env,hash){let b;if(process.env[env])b=fs.readFileSync(process.env[env]);else{const response=await fetch(url,{signal:AbortSignal.timeout(15000)});assert.equal(response.status,200);b=Buffer.from(await response.arrayBuffer());}assert.equal(crypto.createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),hash);return b.toString("utf8");}
 before(async()=>{[milk,douban]=await Promise.all([
- pinned("https://raw.githubusercontent.com/fmz200/wool_scripts/58f6cce6dbd5c5fe50c2998938f9c2ba631a7c18/Loon/plugin/blockAds.plugin","MILK_PLUGIN","a699c8de8b6e82be3d46c03fc126a1749fe002f4"),
+ readNaisi(),
  pinned("https://raw.githubusercontent.com/ddgksf2013/Scripts/203e38b7b8dd1082ececbd17de3aeb587ac2826c/douban.js","DOUBAN_UPSTREAM_SCRIPT","1b4e988aec077c64c7385daf54604796bfaf5551")
 ]);});
-test("all existing active instructions remain and r4 plugin stays usable",()=>{
- const old=legacy.split("\n").filter(l=>/^(request|response) if|^DOMAIN/.test(l));for(const line of old)assert.ok(plugin.split("\n").includes(line));
+test("r4 remains available and non-Weibo instructions survive the migration",()=>{
+ const old=legacy.split("\n").filter(l=>/^(request|response) if|^DOMAIN/.test(l));
+ for(const line of old) {
+  if (line.includes("${weibo_intl}") || /^DOMAIN,(?:sdkapp\.uve|adstrategy\.biz)\.weibo\.com,/.test(line)) continue;
+  assert.ok(plugin.split("\n").includes(line),line);
+ }
  assert.ok(legacy.includes("v0.7.2"));assert.ok(!legacy.includes("safari_search"));
  for(const l of raw)assert.ok(urlRegex(l));
- assert.equal(raw.filter(l=>l.startsWith("request")).length,100);assert.equal(raw.filter(l=>l.startsWith("response")).length,19);
+ assert.equal(new Set(raw).size,raw.length);
+ assert.equal(raw.filter(l=>l.startsWith("request")).length,99);
+ assert.equal(raw.filter(l=>l.startsWith("response")).length,20);
  for(const c of controls)assert.ok(plugin.includes(c+" = switch,true,"));
 });
 test("Safari search supports commands before or after multiword terms and reordered parameters",()=>{
@@ -66,11 +73,11 @@ test("NetEase supplements cover the three source endpoints and preserve music/ac
  assert.equal(dispatch('https://interface3.music.163.com.evil.invalid/eapi/'+endpoints[0]),null);
 });
 test("new URLs have no existing Naisi URL handler or reject-domain match",()=>{
- const relevant=milk.split('\n').filter(l=>/^(request|response) if/.test(l)&&/music|douban|duckduckgo|google|g\\\.cn/.test(l));
- const checks=relevant.map(l=>urlRegex(l));
- const urls=['https://duckduckgo.com/?q=gh+loon','https://www.google.cn/search?q=loon','https://m.douban.com/movie/subject/12345/',...['interface','interface3','interface8'].flatMap(h=>endpoints.map(p=>'https://'+h+'.music.163.com/eapi/'+p))];
- const domainRules=milk.split('\n').filter(l=>/^DOMAIN(?:-SUFFIX)?,[^,]+,REJECT(?:,|$)/.test(l)).map(l=>l.split(','));
- for(const u of urls){assert.ok(!checks.some(re=>re.test(u)),u);const h=new URL(u).hostname;assert.ok(!domainRules.some(([type,d])=>h===d||(type==='DOMAIN-SUFFIX'&&h.endsWith('.'+d))),u);}
+ const urls=['https://duckduckgo.com/?q=gh+loon','https://www.google.cn/search?q=loon','https://m.douban.com/movie/subject/12345/'];
+ for(const h of ['interface',...Array.from({length:10},(_,i)=>'interface'+i)]) {
+  for(const api of ['api','eapi'])for(const p of endpoints)urls.push('https://'+h+'.music.163.com/'+api+'/'+p);
+ }
+ milk.assertSeparate(urls);
 });
 test("Douban runs only for successful HTML on the named mobile paths",()=>{
  for(const p of ['home_guide','movie','tv','book','group','music'])assert.equal(dispatch('https://m.douban.com/'+p+'/',{contentType:'text/html; charset=utf-8'}).control,'douban_web');
@@ -85,6 +92,8 @@ test("pinned original Douban script cleans synthetic HTML once without network c
 });
 test("MITM additions are exact hosts and keep Google global, banking and payment outside the additions",()=>{
  const hosts=plugin.match(/^hostname = (.+)$/m)[1].split(', ');const old=legacy.match(/^hostname = (.+)$/m)[1].split(', ');const added=hosts.filter(h=>!old.includes(h));
- assert.deepEqual(added,['duckduckgo.com','google.cn','www.google.cn','g.cn','www.g.cn','m.douban.com','interface.music.163.com',...Array.from({length:10},(_,i)=>'interface'+i+'.music.163.com')]);
- assert.equal(new Set(hosts).size,hosts.length);assert.equal(hosts.length,56);assert.ok(!hosts.includes('www.google.com'));
+ assert.deepEqual(added,['wxa.wxs.qq.com','duckduckgo.com','google.cn','www.google.cn','g.cn','www.g.cn','m.douban.com','interface.music.163.com',...Array.from({length:10},(_,i)=>'interface'+i+'.music.163.com')]);
+ assert.equal(new Set(hosts).size,hosts.length);
+ assert.deepEqual(old.filter(h=>!hosts.includes(h)),['bootpreload.uve.weibo.com','boot.biz.weibo.com','sdkapp.uve.weibo.com','wbapp.uve.weibo.com']);
+ assert.ok(!hosts.includes('www.google.com'));
 });

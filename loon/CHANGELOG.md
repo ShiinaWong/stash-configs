@@ -1,5 +1,13 @@
 # 变更记录
 
+## 补充插件 v0.8.3 — 2026-12-31
+
+- 比对 [奶思 2026-12-27 修复版](https://github.com/fmz200/wool_scripts/blob/d9154b4564681bb5de175adf5b9b87dcb18362fe/Loon/plugin/blockAds.plugin)。先更新奶思，再刷新原有补充订阅。保留插件地址、20 个参数名与默认值。
+- 删除微博 SDK 直连、重复的广告策略域名拒绝、SDK 配置复写和 SDK 响应脚本。收窄另外 6 条微博指令，移除 4 项不再使用的 MitM 主机。轻享版 `get_coopen_ads` 支持不同参数顺序，`open_app` 沿用首参数要求，遇到重复的操作参数时跳过。
+- 奶思的 [微博脚本](https://github.com/fmz200/wool_scripts/blob/d9154b4564681bb5de175adf5b9b87dcb18362fe/Scripts/weibo/weibo_main.js#L77-L138) 识别 `friends/timeline`，遗漏了 `friends_timeline`。仅对 `/2/statuses/friends_timeline` 的成功响应补充 JSON 复写，保留普通帖子和游标。按 [Loon 执行顺序](https://nsloon.app/docs/Script/script_v2/)，正文复写命中后会跳过响应脚本。关闭微博总开关或信息流开关可以停用这项补充。
+- 其他应用的拦截指令保持不变。测试共用固定的奶思版本，加入对旧语法、域名后缀、查询参数和微信文末广告的检查。
+- 如需回退，保留当前订阅并将其停用，临时添加 [v0.8.2 固定快照](https://raw.githubusercontent.com/ShiinaWong/stash-configs/4e9661d68b1714ab04cf7e9bae3100fba479d269/loon/shiina-adblock-supplement-v0.8.0.plugin)。恢复时删除临时订阅并重新启用当前版本。
+
 ## 2026.11.25-r6 — 2026-11-25
 
 - 新增 MaYIHEI 固定检测核心的家宽适配插件，提供基础、风险、流媒体与 AI 三个手动入口。
