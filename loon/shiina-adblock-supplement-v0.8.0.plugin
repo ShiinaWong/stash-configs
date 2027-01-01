@@ -1,8 +1,8 @@
-# 插件版本：v0.8.3
-# 更新时间：2026-12-31 08:20:26（北京时间）
-# 本次变更：适配 2026-12-27 奶思合集，移除微博 SDK 直连及重复拦截，保留轻享版和未覆盖接口。
+# 插件版本：v0.8.4
+# 更新时间：2027-01-01 08:06（北京时间）
+# 本次变更：补齐微博轻享版海外开屏动作参数非首位的 GET 条件；收窄不匹配固定脚本版本的视频入口。
 #!name = Shiina 功能补充
-#!desc = v0.8.3｜配合 2026-12-27 及以后版本的奶思合集，补充微博轻享版等应用的去广告与网页功能。Safari 快捷搜索需将默认搜索引擎设为 DuckDuckGo。
+#!desc = v0.8.4｜配合 2026-12-27 及以后版本的奶思合集，补充微博轻享版等应用的去广告与网页功能。Safari 快捷搜索需将默认搜索引擎设为 DuckDuckGo。
 #!author = ShiinaWong；规则及字段参考：ddgksf2013、rssvcn；微博：ddgksf2013、zmqcherish
 #!homepage = https://github.com/ShiinaWong/stash-configs/tree/main/loon
 #!raw-url = https://raw.githubusercontent.com/ShiinaWong/stash-configs/main/loon/shiina-adblock-supplement-v0.8.0.plugin
@@ -52,6 +52,7 @@ DOMAIN,pica-ad-api.diwodiwo.xyz,REJECT
 DOMAIN-SUFFIX,api.touch-moblie.com,REJECT
 
 [Rewrite]
+request if ${weibo_intl} == true && ${request.method} == "GET" && ${url} ~= /^https?:\/\/overseas\.weico\.cc\/portal\.php\?(?:(?![aA]=)[A-Za-z0-9_.~-]+=[^&?#;\r\n]*&)+a=get_coopen_ads(?:&(?![aA]=)[A-Za-z0-9_.~-]+=[^&?#;\r\n]*)*$/ then reject(200)
 # 奶思已拒绝 bootpreload、boot.biz 和 SDK 主机，并处理 bootrealtime 的单数字版本。
 request if ${weibo_intl} == true && ${url} ~= /^https?:\/\/bootrealtime\.uve\.weibo\.com\/v\d{2,}\/ad\/realtime(?:\?|$)/ then reject(200)
 # 排除奶思的 api.weibo.cn/2/ad/preload 和 api 主机带查询的单数字版本 ad/weibointl。
@@ -197,7 +198,7 @@ response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php
 response if ${url} ~= /^https?:\/\/weibointl\.api\.weibo\.cn\/portal\.php\?a=open_app(?:&(?!a=)[^&#]*)*$/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼详情横幅"
 response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/(?:statuses\/(?:friends\/timeline|friends_timeline|unread_friends_timeline|unread_hot_timeline)|groups\/timeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼时间线"
 response if ${url} ~= /^https?:\/\/(?!api\.weibo\.c(?:n|om)\/\d\/cardlist\?v_f=\d)m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/cardlist(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼卡片"
-response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/statuses\/(?:container_timeline|container_timeline_topic|video_mixtimeline)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼新版信息流"
+response if ${url} ~= /^https?:\/\/m?api\.weibo\.c(?:n|om)\/(?!2\/)\d+\/statuses\/(?:container_timeline|container_timeline_topic)(?:\?|$)/ && ${response.status} == 200 && ${weibo_intl_feed} == true then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/weibo_json.js") with enable=${weibo_intl}, requires_body=true, timeout=10, tag="Shiina-微博-墨鱼新版信息流"
 
 # 高德仅使用已审阅的 QX 同源脚本；主机范围与原 QX MitM 列表一致。
 response if ${url} ~= /^https?:\/\/(?:m5|m5-zb|center|amap-aos-info-nogw|ai)\.amap\.com\/ws\/(?:message\/notice\/list|shield\/frogserver\/aocs\/updatable|shield\/search\/nearbyrec_smart|promotion-web\/resource|faas\/amap-navigation\/main-page|msgbox\/pull|shield\/dsp\/profile\/index\/nodefaas|shield\/search\/new_hotword)\/?(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/ddgksf2013/Scripts/0cddbb6bc31344315afba773ebb4e7ce29f7fd8f/amap.js") with enable=${amap_clean}, requires_body=true, timeout=10, tag="Shiina-高德-墨鱼页面净化"
